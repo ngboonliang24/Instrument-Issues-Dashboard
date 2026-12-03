@@ -236,7 +236,7 @@
 
   <div class="card" style="margin-top:12px">
     <h3>Upload new spare parts inventory</h3>
-    <p style="font-size:14.5px">Upload a <strong>.csv</strong> or <strong>.xlsx</strong> file with the columns <span class="mono">Part No, Description, Category, Stock, Unit</span>. The file is read in your browser and replaces the <a href="#inv">inventory table</a> below for this visit only — it is not sent anywhere or saved, so re-upload after reloading the page.</p>
+    <p style="font-size:14.5px">Upload a <strong>.csv</strong> or <strong>.xlsx</strong> file with the columns <span class="mono">Part No, Description, Category, Current Stock, Unit</span>. If the file has both Opening Stock and Current Stock, the stock on hand is taken from <strong>Current Stock</strong>. The file is read in your browser and replaces the <a href="#inv">inventory table</a> below for this visit only — it is not sent anywhere or saved, so re-upload after reloading the page.</p>
     <div class="drop" id="dropZone">
       <label for="invFile">Choose an inventory file, or drag it here</label>
       <input type="file" id="invFile" accept=".csv,.xlsx,.xls" />
@@ -751,10 +751,18 @@ function rowsToInventory(rows){
   for(r=0; r<Math.min(rows.length, 6) && hi<0; r++){
     var cells = rows[r].map(function(x){ return String(x).toLowerCase().trim(); });
     var m = {part:-1, desc:-1, cat:-1, stock:-1, unit:-1};
+    var stockScore = -1;
     for(j=0; j<cells.length; j++){
       var h = cells[j];
       if(/cost|price/.test(h)) continue;
-      if(m.stock<0 && /stock|qty|quantity|on hand|balance|count/.test(h)) m.stock = j;
+      if(/stock|qty|quantity|on hand|balance|count/.test(h)){
+        var score = 50;
+        if(/current/.test(h)) score = 100;
+        else if(/closing/.test(h)) score = 90;
+        else if(/on hand|available/.test(h)) score = 80;
+        else if(/opening|beginning|initial/.test(h)) score = 10;
+        if(score > stockScore){ m.stock = j; stockScore = score; }
+      }
       else if(m.part<0 && /part|item\s*(no|number|code)|p\/n|sku/.test(h)) m.part = j;
       else if(m.desc<0 && /desc|name|title/.test(h)) m.desc = j;
       else if(m.cat<0 && /categor|type|group/.test(h)) m.cat = j;
