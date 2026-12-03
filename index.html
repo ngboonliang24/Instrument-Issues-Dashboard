@@ -156,6 +156,19 @@
   .hbars .hbar:nth-child(6) .fill{background:var(--c-lime)}
   .hbars .hbar:nth-child(7) .fill{background:var(--c-blue)}
   .back-top{display:inline-block;margin-top:16px;font-weight:600;min-height:44px;padding:10px 4px}
+
+  /* Customer app: unit monitor + inventory upload */
+  select{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:10px 12px;font:inherit;font-size:16px;min-height:44px;max-width:100%}
+  .unit-stats{margin-top:16px}
+  .drop{border:2px dashed var(--line);border-radius:10px;padding:20px;text-align:center;background:var(--surface2)}
+  .drop.drag{border-color:var(--accent);background:var(--accent-soft)}
+  .drop label{font-weight:600;display:block;margin-bottom:10px}
+  .drop input[type="file"]{font:inherit;font-size:15px;max-width:100%}
+  .pbtn{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:99px;padding:10px 18px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;min-height:44px}
+  @media (prefers-color-scheme: dark){.pbtn{color:#0c1210}}
+  .upload-status{font-size:14.5px;margin-top:12px}
+  .upload-status:empty{margin:0}
+  .upload-status.err{color:var(--alert);font-weight:600}
   /* Phone: wide tables become stacked cards — no sideways scrolling */
   @media (max-width:640px){
     .tblwrap{overflow-x:visible}
@@ -187,11 +200,12 @@
     <div class="kpi warn"><div class="num">37</div><div class="lab">Breakdowns in 2018–2021 — 36% of all jobs in that period</div></div>
     <div class="kpi warn"><div class="num">55%</div><div class="lab">Breakdown share of jobs in 2021 (11 of 20) — the worst year on record</div></div>
     <div class="kpi"><div class="num">118</div><div class="lab">Total calendar days across all 37 breakdown jobs, start to completion</div></div>
-    <div class="kpi"><div class="num">21</div><div class="lab">Spare-part lines in inventory — 98 units on hand, all at Main Fab</div></div>
+    <div class="kpi"><div class="num" id="kpiHeadInvNum">21</div><div class="lab" id="kpiHeadInvLab">Spare-part lines in inventory — 98 units on hand, all at Main Fab</div></div>
   </div>
   <nav class="toc" aria-labelledby="toc-heading">
     <h2 id="toc-heading">On this page</h2>
     <ul>
+      <li><a href="#app">Customer app — monitor a unit</a></li>
       <li><a href="#attn">What needs attention first</a></li>
       <li><a href="#freq">Frequency of breakdown</a></li>
       <li><a href="#types">Types of breakdown</a></li>
@@ -204,6 +218,37 @@
 </header>
 
 <main id="main" tabindex="-1">
+
+<section tabindex="-1" aria-labelledby="app">
+  <div class="sec-head">
+    <h2 id="app">Customer app — monitor your unit</h2>
+    <p>Choose the APIX dQ unit you want to monitor to see its breakdown history from the service records, and upload a new spare-parts inventory file to refresh the stock table on this page.</p>
+  </div>
+
+  <div class="card">
+    <h3><label for="unitSelect">Unit to monitor</label></h3>
+    <div class="controls" style="margin-bottom:0">
+      <select id="unitSelect"></select>
+      <span class="count-note">Breakdown figures cover 2018–2021, the period the service file labels by job type.</span>
+    </div>
+    <div id="unitPanel"></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3>Upload new spare parts inventory</h3>
+    <p style="font-size:14.5px">Upload a <strong>.csv</strong> or <strong>.xlsx</strong> file with the columns <span class="mono">Part No, Description, Category, Stock, Unit</span>. The file is read in your browser and replaces the <a href="#inv">inventory table</a> below for this visit only — it is not sent anywhere or saved, so re-upload after reloading the page.</p>
+    <div class="drop" id="dropZone">
+      <label for="invFile">Choose an inventory file, or drag it here</label>
+      <input type="file" id="invFile" accept=".csv,.xlsx,.xls" />
+    </div>
+    <p class="upload-status" id="uploadStatus" role="status" aria-live="polite"></p>
+    <div class="controls" style="margin:12px 0 0">
+      <button class="fbtn" id="exportBtn" type="button">Download current inventory as CSV</button>
+      <button class="fbtn" id="restoreBtn" type="button" hidden>Restore the Spares Inventory.xlsx figures</button>
+    </div>
+    <p class="small" style="margin-top:10px">Tip: download the current inventory as CSV, edit the stock figures in a spreadsheet, and upload the edited file to see the updated position.</p>
+  </div>
+</section>
 
 <section tabindex="-1" aria-labelledby="attn">
   <div class="sec-head"><h2 id="attn">What needs attention first</h2></div>
@@ -380,11 +425,11 @@
 <section tabindex="-1" aria-labelledby="inv">
   <div class="sec-head">
     <h2 id="inv">Spare parts inventory</h2>
-    <p>Current position from Spares Inventory.xlsx (Master Sheet): 21 lines, 98 units, everything at Main Fab — 15 spare lines holding 21 units and 6 consumable lines holding 77 units. Search or filter the live table below.</p>
+    <p id="invIntro">Current position from Spares Inventory.xlsx (Master Sheet): 21 lines, 98 units, everything at Main Fab — 15 spare lines holding 21 units and 6 consumable lines holding 77 units. Search or filter the live table below.</p>
   </div>
   <div class="kpis" style="margin-top:0;margin-bottom:16px">
-    <div class="kpi"><div class="num">98</div><div class="lab">Units on hand across all lines</div></div>
-    <div class="kpi warn"><div class="num">10</div><div class="lab">Lines at exactly 1 unit — all of them critical spares (PCBs, pumps, analyser)</div></div>
+    <div class="kpi"><div class="num" id="kpiInvUnits">98</div><div class="lab">Units on hand across all lines</div></div>
+    <div class="kpi warn"><div class="num" id="kpiInvSingle">10</div><div class="lab" id="kpiInvSingleLab">Lines at exactly 1 unit — all of them critical spares (PCBs, pumps, analyser)</div></div>
     <div class="kpi warn"><div class="num">0</div><div class="lab">Lines with a Min Stock set — so the workbook’s REORDER flag can never trigger</div></div>
     <div class="kpi"><div class="num">1</div><div class="lab">Stock transaction ever logged (OUT: 2 × flange clamps, 5 → 3)</div></div>
   </div>
@@ -488,6 +533,7 @@
 
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 var BREAKDOWNS = [
  ["2018-04-17","2694216","Other / not recorded","—",1,"No remark recorded"],
@@ -576,16 +622,17 @@ function renderInventory(){
   var q = document.getElementById("invSearch").value.trim().toLowerCase();
   var cat = document.querySelector('[data-cat][aria-pressed="true"]').getAttribute("data-cat");
   var rows = INVENTORY.filter(function(r){
-    var okCat = (cat==="all" || r[2]===cat);
+    var okCat = (cat==="all" || String(r[2]).toLowerCase()===cat.toLowerCase());
     var okQ = (!q || (r[0]+" "+r[1]).toLowerCase().indexOf(q)>-1);
     return okCat && okQ;
   });
   var html = rows.map(function(r){
     var flag = "";
     if(r[5]==="single") flag = "<span class='pill warn'>Single unit</span>";
+    else if(r[5]==="out") flag = "<span class='pill bad'>Out of stock</span>";
     else if(r[5]==="repair") flag = "<span class='pill bad'>Needs repair — per file note</span>";
     else if(r[5]) flag = "<span class='pill flat'>"+esc(r[5])+"</span>";
-    return "<tr><td class='pn'>"+esc(r[0])+"</td><td>"+esc(r[1])+"</td><td>"+r[2]+"</td><td class='num'><strong>"+r[3]+"</strong></td><td>"+r[4]+"</td><td>"+flag+"</td></tr>";
+    return "<tr><td class='pn'>"+esc(r[0])+"</td><td>"+esc(r[1])+"</td><td>"+esc(r[2])+"</td><td class='num'><strong>"+esc(r[3])+"</strong></td><td>"+esc(r[4])+"</td><td>"+flag+"</td></tr>";
   }).join("");
   document.getElementById("invBody").innerHTML = html || "<tr><td colspan='6'>No lines match that search.</td></tr>";
   var units = rows.reduce(function(a,r){return a+r[3];},0);
@@ -610,6 +657,203 @@ document.getElementById("invSearch").addEventListener("input", renderInventory);
 renderBreakdowns("all");
 renderInventory();
 labelTables();
+
+/* ---------- Customer app: unit monitor ---------- */
+var UNIT_JOBS = {"2236646":19,"278977":18,"225713":15,"2694216":13,"337133":11,"1003576":14,"1021871":13};
+var unitSelect = document.getElementById("unitSelect");
+Object.keys(UNIT_JOBS).forEach(function(sn){
+  var n = BREAKDOWNS.filter(function(r){ return r[1]===sn; }).length;
+  var opt = document.createElement("option");
+  opt.value = sn;
+  opt.textContent = "APIX dQ · S/N " + sn + " — " + n + (n === 1 ? " breakdown" : " breakdowns") + ", 2018–2021";
+  unitSelect.appendChild(opt);
+});
+function renderUnit(sn){
+  var rows = BREAKDOWNS.filter(function(r){ return r[1]===sn; }).slice().sort(function(a,b){ return a[0]<b[0]?1:-1; });
+  var jobs = UNIT_JOBS[sn];
+  var days = rows.reduce(function(a,r){ return a+r[4]; },0);
+  var share = jobs ? Math.round(rows.length/jobs*100) : 0;
+  var groups = {};
+  rows.forEach(function(r){ groups[r[2]] = (groups[r[2]]||0)+1; });
+  var topGroup = "—", topN = 0;
+  Object.keys(groups).forEach(function(g){ if(groups[g]>topN){ topN = groups[g]; topGroup = g; } });
+  var last = rows[0];
+  var tiles =
+    "<div class='kpis unit-stats'>" +
+    "<div class='kpi'><div class='num'>"+rows.length+"</div><div class='lab'>Breakdowns, 2018–2021</div></div>" +
+    "<div class='kpi'><div class='num'>"+jobs+"</div><div class='lab'>Total jobs in the period — "+share+"% were breakdowns</div></div>" +
+    "<div class='kpi'><div class='num'>"+days+"</div><div class='lab'>Total calendar days across its breakdown jobs</div></div>" +
+    "<div class='kpi'><div class='num' style='font-size:19px;line-height:1.3'>"+esc(topGroup)+"</div><div class='lab'>Most frequent fault group — "+topN+" of "+rows.length+" breakdowns</div></div>" +
+    "</div>";
+  var lastHtml = last
+    ? "<p style='margin-top:14px'><strong>Most recent breakdown:</strong> <span class='mono'>"+last[0]+"</span> — "+esc(last[2])+", "+last[4]+" day"+(last[4]===1?"":"s")+". Remark in file: “"+esc(last[5])+"”</p>"
+    : "<p style='margin-top:14px'>No breakdowns recorded for this unit in 2018–2021.</p>";
+  var tableHtml = "";
+  if(rows.length){
+    var body = rows.map(function(r){
+      return "<tr><td class='mono' style='white-space:nowrap'>"+r[0]+"</td><td>"+esc(r[2])+"</td><td>"+esc(r[3])+"</td><td class='num'>"+r[4]+"</td><td>"+esc(r[5])+"</td></tr>";
+    }).join("");
+    tableHtml = "<div class='tblwrap' style='margin-top:12px'><table>" +
+      "<caption class='sr-only'>Breakdown history for APIX dQ serial number "+sn+", 2018 to 2021</caption>" +
+      "<thead><tr><th scope='col'>Date started</th><th scope='col'>Fault group</th><th scope='col'>Part fitted</th><th scope='col' class='num'>Days</th><th scope='col'>Remark in file</th></tr></thead>" +
+      "<tbody>"+body+"</tbody></table></div>";
+  }
+  document.getElementById("unitPanel").innerHTML = tiles + lastHtml + tableHtml;
+  labelTables();
+}
+unitSelect.addEventListener("change", function(){ renderUnit(unitSelect.value); });
+renderUnit(unitSelect.value);
+
+/* ---------- Customer app: inventory upload ---------- */
+var ORIGINAL_INVENTORY = INVENTORY.map(function(r){ return r.slice(); });
+var ORIGINAL_INTRO = document.getElementById("invIntro").textContent;
+var uploadStatus = document.getElementById("uploadStatus");
+var restoreBtn = document.getElementById("restoreBtn");
+
+function setUploadStatus(msg, isErr){
+  uploadStatus.textContent = msg;
+  uploadStatus.className = "upload-status" + (isErr ? " err" : "");
+}
+function refreshInvFigures(sourceLabel){
+  var units = INVENTORY.reduce(function(a,r){ return a+r[3]; },0);
+  var singles = INVENTORY.filter(function(r){ return r[3]===1; }).length;
+  document.getElementById("kpiInvUnits").textContent = units;
+  document.getElementById("kpiInvSingle").textContent = singles;
+  document.getElementById("kpiHeadInvNum").textContent = INVENTORY.length;
+  if(sourceLabel){
+    document.getElementById("invIntro").textContent = "Showing the inventory from " + sourceLabel + ": " + INVENTORY.length + " lines, " + units + " units. Search or filter the live table below.";
+    document.getElementById("kpiInvSingleLab").textContent = "Lines at exactly 1 unit";
+    document.getElementById("kpiHeadInvLab").textContent = "Spare-part lines in the inventory shown below — " + units + " units on hand";
+  } else {
+    document.getElementById("invIntro").textContent = ORIGINAL_INTRO;
+    document.getElementById("kpiInvSingleLab").textContent = "Lines at exactly 1 unit — all of them critical spares (PCBs, pumps, analyser)";
+    document.getElementById("kpiHeadInvLab").textContent = "Spare-part lines in inventory — 98 units on hand, all at Main Fab";
+  }
+}
+function parseCSV(text){
+  var rows = [], row = [], field = "", inQ = false, i, c;
+  text = text.replace(/^\uFEFF/, "");
+  for(i=0; i<text.length; i++){
+    c = text[i];
+    if(inQ){
+      if(c === '"'){ if(text[i+1] === '"'){ field += '"'; i++; } else inQ = false; }
+      else field += c;
+    } else if(c === '"'){ inQ = true; }
+    else if(c === ","){ row.push(field); field = ""; }
+    else if(c === "\n"){ row.push(field); rows.push(row); row = []; field = ""; }
+    else if(c !== "\r"){ field += c; }
+  }
+  if(field !== "" || row.length){ row.push(field); rows.push(row); }
+  return rows.filter(function(r){ return r.some(function(x){ return String(x).trim() !== ""; }); });
+}
+function rowsToInventory(rows){
+  var hi = -1, map = null, r, j;
+  for(r=0; r<Math.min(rows.length, 6) && hi<0; r++){
+    var cells = rows[r].map(function(x){ return String(x).toLowerCase().trim(); });
+    var m = {part:-1, desc:-1, cat:-1, stock:-1, unit:-1};
+    for(j=0; j<cells.length; j++){
+      var h = cells[j];
+      if(/cost|price/.test(h)) continue;
+      if(m.stock<0 && /stock|qty|quantity|on hand|balance|count/.test(h)) m.stock = j;
+      else if(m.part<0 && /part|item\s*(no|number|code)|p\/n|sku/.test(h)) m.part = j;
+      else if(m.desc<0 && /desc|name|title/.test(h)) m.desc = j;
+      else if(m.cat<0 && /categor|type|group/.test(h)) m.cat = j;
+      else if(m.unit<0 && /(^| )unit|uom/.test(h)) m.unit = j;
+    }
+    if(m.part>=0 && m.stock>=0){ hi = r; map = m; }
+  }
+  var start, get;
+  if(hi >= 0){
+    start = hi + 1;
+    get = function(row){
+      return [
+        String(row[map.part] == null ? "" : row[map.part]).trim(),
+        map.desc>=0 ? String(row[map.desc] == null ? "" : row[map.desc]).trim() : "",
+        map.cat>=0 ? String(row[map.cat] == null ? "" : row[map.cat]).trim() : "Spare",
+        parseFloat(String(row[map.stock]).replace(/[^0-9.\-]/g, "")),
+        map.unit>=0 ? String(row[map.unit] == null ? "" : row[map.unit]).trim() : "ea"
+      ];
+    };
+  } else {
+    var firstNumeric = rows.length && !isNaN(parseFloat(String(rows[0][3]).replace(/[^0-9.\-]/g, "")));
+    start = firstNumeric ? 0 : 1;
+    get = function(row){
+      return [String(row[0]||"").trim(), String(row[1]||"").trim(), String(row[2]||"").trim() || "Spare",
+              parseFloat(String(row[3]).replace(/[^0-9.\-]/g, "")), String(row[4]||"").trim() || "ea"];
+    };
+  }
+  var out = [];
+  for(r=start; r<rows.length; r++){
+    var v = get(rows[r]);
+    if(!v[0] && !v[1]) continue;
+    if(isNaN(v[3])) v[3] = 0;
+    out.push([v[0], v[1], v[2] || "Spare", v[3], v[4] || "ea", v[3] <= 0 ? "out" : (v[3] === 1 ? "single" : "")]);
+  }
+  return out;
+}
+function applyUpload(rows, fileName){
+  var inv = rowsToInventory(rows);
+  if(!inv.length){
+    setUploadStatus("Could not read any inventory lines from “" + fileName + "”. The file needs a Part No column and a Stock (quantity) column.", true);
+    return;
+  }
+  INVENTORY = inv;
+  renderInventory();
+  refreshInvFigures("your uploaded file “" + fileName + "”");
+  restoreBtn.hidden = false;
+  var units = inv.reduce(function(a,r){ return a+r[3]; },0);
+  var zero = inv.filter(function(r){ return r[3] <= 0; }).length;
+  setUploadStatus("Loaded “" + fileName + "”: " + inv.length + " lines, " + units + " units on hand" + (zero ? ", " + zero + " line" + (zero===1?"":"s") + " out of stock" : "") + ". The inventory table below now shows this file.", false);
+}
+function handleInvFile(file){
+  if(!file) return;
+  var name = file.name;
+  if(/\.csv$/i.test(name)){
+    file.text().then(function(t){ applyUpload(parseCSV(t), name); })
+      .catch(function(){ setUploadStatus("Could not read “" + name + "”.", true); });
+  } else if(/\.xlsx?$/i.test(name)){
+    if(typeof XLSX === "undefined"){
+      setUploadStatus("Excel reading did not load (no connection?). Save the file as CSV and upload that instead.", true);
+      return;
+    }
+    file.arrayBuffer().then(function(buf){
+      var wb = XLSX.read(buf, {type:"array"});
+      var ws = wb.Sheets[wb.SheetNames[0]];
+      var rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:""});
+      applyUpload(rows, name);
+    }).catch(function(){ setUploadStatus("Could not read “" + name + "” as an Excel file.", true); });
+  } else {
+    setUploadStatus("“" + name + "” is not a .csv or .xlsx file.", true);
+  }
+}
+var invFile = document.getElementById("invFile");
+invFile.addEventListener("change", function(){ handleInvFile(invFile.files[0]); invFile.value = ""; });
+var dropZone = document.getElementById("dropZone");
+["dragenter","dragover"].forEach(function(ev){ dropZone.addEventListener(ev, function(e){ e.preventDefault(); dropZone.classList.add("drag"); }); });
+["dragleave","drop"].forEach(function(ev){ dropZone.addEventListener(ev, function(e){ e.preventDefault(); dropZone.classList.remove("drag"); }); });
+dropZone.addEventListener("drop", function(e){
+  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  handleInvFile(f);
+});
+restoreBtn.addEventListener("click", function(){
+  INVENTORY = ORIGINAL_INVENTORY.map(function(r){ return r.slice(); });
+  renderInventory();
+  refreshInvFigures(null);
+  restoreBtn.hidden = true;
+  setUploadStatus("Restored the inventory from Spares Inventory.xlsx (21 lines, 98 units).", false);
+});
+document.getElementById("exportBtn").addEventListener("click", function(){
+  function q(s){ s = String(s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  var lines = ["Part No,Description,Category,Stock,Unit"];
+  INVENTORY.forEach(function(r){ lines.push([q(r[0]), q(r[1]), q(r[2]), r[3], q(r[4])].join(",")); });
+  var blob = new Blob([lines.join("\r\n")], {type:"text/csv"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "spare-parts-inventory.csv";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+});
 </script>
 <script src="//code.tidio.co/ebzaec4jmnuosnrcjryxgm0q9djdpxp9.js" async></script>
 </body>
