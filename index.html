@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Instrument Issues Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#f2f3f0; --surface:#ffffff; --surface2:#e9ebe6; --ink:#1d2421; --muted:#5b665f;
+    --line:#d9ddd6; --accent:#0d6a58; --accent-soft:#dcefe9; --alert:#b23a24; --alert-soft:#fbe9e3;
+    --amber:#8a5d00; --amber-soft:#fdf0d3; --bar:#0d6a58; --bar2:#b9cdc6; --bar-alert:#c4502f;
+    --chip:#e9ebe6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#131719; --surface:#1c2124; --surface2:#242b2f; --ink:#e9edeb; --muted:#9faba4;
+      --line:#333b3f; --accent:#45bda2; --accent-soft:#17352f; --alert:#ff9078; --alert-soft:#3d211b;
+      --amber:#eec25e; --amber-soft:#3a2f14; --bar:#45bda2; --bar2:#3d5750; --bar-alert:#e06848;
+      --chip:#242b2f;
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:16px;line-height:1.55}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 64px}
+  h1{font-size:clamp(28px,4.5vw,42px);line-height:1.12;margin:0 0 8px;font-weight:700;letter-spacing:-.01em}
+  h2{font-size:clamp(20px,3vw,26px);margin:0 0 6px;font-weight:700}
+  h3{font-size:17px;margin:0 0 6px;font-weight:600}
+  p{margin:0 0 10px}
+  .lede{font-size:17px;color:var(--muted);max-width:72ch}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+  .small{font-size:13.5px;color:var(--muted)}
+  .src{font-size:13.5px;color:var(--muted);margin-top:10px}
+  section{margin-top:44px}
+  .sec-head{border-top:3px solid var(--ink);padding-top:14px;margin-bottom:16px}
+  .sec-head p{color:var(--muted);max-width:78ch;margin:0}
+
+  /* KPI strip */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:26px}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 16px 12px}
+  .kpi .num{font-family:"IBM Plex Mono",monospace;font-size:32px;font-weight:600;line-height:1.05}
+  .kpi .lab{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.4}
+  .kpi.warn .num{color:var(--alert)}
+
+  /* findings */
+  .findings{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .finding{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .finding .tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:99px;background:var(--alert-soft);color:var(--alert);margin-bottom:10px}
+  .finding .tag.amber{background:var(--amber-soft);color:var(--amber)}
+  .finding .tag.teal{background:var(--accent-soft);color:var(--accent)}
+  .finding p{font-size:14.5px;color:var(--muted);margin:0}
+  .finding p strong{color:var(--ink)}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:820px){.grid2{grid-template-columns:1fr}}
+
+  /* yearly columns */
+  .cols{display:flex;align-items:flex-end;gap:clamp(10px,4vw,44px);height:230px;padding:18px 6px 0;border-bottom:2px solid var(--line)}
+  .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:0}
+  .col .pair{display:flex;align-items:flex-end;gap:5px;height:100%}
+  .col .vbar{width:clamp(20px,4.5vw,36px);border-radius:4px 4px 0 0;position:relative}
+  .col .vbar.total{background:var(--bar2)}
+  .col .vbar.bd{background:var(--bar-alert)}
+  .col .vnum{font-family:"IBM Plex Mono",monospace;font-size:12.5px;font-weight:600;text-align:center;margin-bottom:4px}
+  .col .ylab{font-family:"IBM Plex Mono",monospace;font-size:14px;font-weight:600;padding:8px 0 2px}
+  .col .share{font-size:12.5px;color:var(--alert);font-weight:600;padding-bottom:8px}
+  .legend{display:flex;flex-wrap:wrap;gap:18px;font-size:13.5px;color:var(--muted);margin-top:12px}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .sw{width:13px;height:13px;border-radius:3px;display:inline-block}
+  .sw.total{background:var(--bar2)} .sw.bd{background:var(--bar-alert)} .sw.main{background:var(--bar)}
+
+  /* horizontal bars */
+  .hbars{display:flex;flex-direction:column;gap:11px;margin-top:8px}
+  .hbar{display:grid;grid-template-columns:minmax(120px,210px) 1fr 44px;align-items:center;gap:12px;font-size:14px}
+  .hbar .name{line-height:1.3}
+  .hbar .name small{display:block;color:var(--muted);font-size:12.5px}
+  .track{background:var(--surface2);border-radius:5px;height:20px;overflow:hidden}
+  .fill{height:100%;background:var(--bar);border-radius:5px}
+  .fill.alert{background:var(--bar-alert)}
+  .fill.dim{background:var(--bar2)}
+  .hbar .val{font-family:"IBM Plex Mono",monospace;font-weight:600;text-align:right}
+  @media (max-width:560px){.hbar{grid-template-columns:1fr 52px}.hbar .track{grid-column:1/-1;order:3}.hbar .name{order:1}.hbar .val{order:2}}
+
+  /* tables */
+  .tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+  table{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
+  caption{text-align:left;font-weight:600;font-size:15px;padding:14px 16px 4px}
+  th,td{padding:9px 14px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
+  thead th{border-top:none;background:var(--surface2);font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+  td.num,th.num{text-align:right;font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+  td.pn{font-family:"IBM Plex Mono",monospace;font-size:13px;white-space:nowrap}
+  .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+  .pill.bad{background:var(--alert-soft);color:var(--alert)}
+  .pill.warn{background:var(--amber-soft);color:var(--amber)}
+  .pill.ok{background:var(--accent-soft);color:var(--accent)}
+  .pill.flat{background:var(--chip);color:var(--muted)}
+
+  /* controls */
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+  .controls button,.controls input[type="search"]{min-height:40px}
+  .fbtn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:99px;padding:8px 16px;font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+  .fbtn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .fbtn:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  input[type="search"]{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 12px;font:inherit;font-size:14px;min-width:min(260px,100%)}
+  .count-note{font-size:13.5px;color:var(--muted)}
+
+  .note{background:var(--amber-soft);border-radius:10px;padding:16px 18px;font-size:14.5px}
+  .note strong{color:var(--amber)}
+  .plain-note{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;font-size:14.5px}
+  ul.tight{margin:6px 0 0;padding-left:20px}
+  ul.tight li{margin-bottom:7px;font-size:14.5px}
+  footer{margin-top:52px;border-top:2px solid var(--line);padding-top:18px}
+  footer p,footer li{font-size:13.5px;color:var(--muted)}
+  a{color:var(--accent)}
+  /* Phone: wide tables become stacked cards — no sideways scrolling */
+  @media (max-width:640px){
+    .tblwrap{overflow-x:visible}
+    table{min-width:0}
+    table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+    table,table tbody,table tfoot,table tr,table td{display:block}
+    table tr{padding:8px 2px}
+    table td{border-top:none;display:flex;justify-content:space-between;align-items:baseline;gap:18px;padding:5px 14px;text-align:right}
+    table td::before{content:attr(data-label);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);text-align:left;flex-shrink:0}
+    table td.pn{white-space:normal}
+    caption{display:block}
+  }
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Instrument Issues Dashboard</h1>
+  <p class="lede">Service history, breakdown patterns and spare-parts cover for the APIX&nbsp;dQ process mass spectrometer fleet — built from the service records and inventory workbook in Google Drive → Gen AI Class Project → data.</p>
+  <p class="src">Sources: <span class="mono">Service 2014 - 2017.xlsx</span> · <span class="mono">Service 2018-2021.xlsx</span> · <span class="mono">Spares Inventory.xlsx</span> — data as held in Drive, read 2 Dec 2026. All figures below are counted from those files; where the files disagree with each other or leave a field blank, that is flagged rather than smoothed over.</p>
+
+  <div class="kpis">
+    <div class="kpi"><div class="num">307</div><div class="lab">Service records analysed — 203 from 2014–2017 and 104 from 2018–2021</div></div>
+    <div class="kpi"><div class="num">7</div><div class="lab">APIX dQ instruments tracked by serial number (plus S/N 1596863, seen once)</div></div>
+    <div class="kpi warn"><div class="num">37</div><div class="lab">Breakdowns in 2018–2021 — 36% of all jobs in that period</div></div>
+    <div class="kpi warn"><div class="num">55%</div><div class="lab">Breakdown share of jobs in 2021 (11 of 20) — the worst year on record</div></div>
+    <div class="kpi"><div class="num">118</div><div class="lab">Total calendar days across all 37 breakdown jobs, start to completion</div></div>
+    <div class="kpi"><div class="num">21</div><div class="lab">Spare-part lines in inventory — 98 units on hand, all at Main Fab</div></div>
+  </div>
+</header>
+
+<section aria-labelledby="attn">
+  <div class="sec-head"><h2 id="attn">What needs attention first</h2></div>
+  <div class="findings">
+    <div class="finding">
+      <span class="tag">Top breakdown cause</span>
+      <h3>APIX ↔ Gasworks communication failures</h3>
+      <p><strong>11 of 37 breakdowns (30%)</strong> in 2018–2021 were logged as “bad communication between APIX &amp; Gasworks”, plus one crashed PC. No part fixes this — it is the single biggest cause of breakdown visits and it hit every one of the seven instruments.</p>
+    </div>
+    <div class="finding">
+      <span class="tag amber">Inventory blind spot</span>
+      <h3>Reorder alerts can never fire</h3>
+      <p><strong>Min Stock is blank for all 21 inventory lines</strong> and only one stock movement has ever been logged in Transactions. Every line shows “OK” by default, unit costs are blank (so inventory value reads US$0), and 10 critical spares sit at exactly 1 unit.</p>
+    </div>
+    <div class="finding">
+      <span class="tag amber">Not stocked</span>
+      <h3>MFCs and ion sources: zero on hand</h3>
+      <p>Mass flow controllers caused <strong>5 breakdown events</strong> and ion sources <strong>3</strong> in 2018–2021, yet neither appears in the current inventory. MFC lead time is ~90 days; a new ion source is 60 days. The recommended-spares list in the service file already prices both — they were never bought into stock.</p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="freq">
+  <div class="sec-head">
+    <h2 id="freq">Frequency of breakdown</h2>
+    <p>The 2018–2021 file labels jobs explicitly as Breakdown, Preventive Maintenance or Application Support, so breakdown frequency is measured on that period. Breakdowns rose from 6 in 2018 to 11 in 2021, and because total job volume fell in 2021, breakdowns became the majority of all work that year.</p>
+  </div>
+  <div class="card">
+    <h3>Jobs per year, 2018–2021</h3>
+    <div class="cols" role="img" aria-label="Column chart: 2018 — 18 jobs, 6 breakdowns (33%); 2019 — 35 jobs, 10 breakdowns (29%); 2020 — 31 jobs, 10 breakdowns (32%); 2021 — 20 jobs, 11 breakdowns (55%).">
+      <div class="col"><div class="pair">
+        <div><div class="vnum">18</div><div class="vbar total" style="height:103px"></div></div>
+        <div><div class="vnum">6</div><div class="vbar bd" style="height:34px"></div></div>
+      </div><div class="ylab">2018</div><div class="share">33% breakdown</div></div>
+      <div class="col"><div class="pair">
+        <div><div class="vnum">35</div><div class="vbar total" style="height:200px"></div></div>
+        <div><div class="vnum">10</div><div class="vbar bd" style="height:57px"></div></div>
+      </div><div class="ylab">2019</div><div class="share">29% breakdown</div></div>
+      <div class="col"><div class="pair">
+        <div><div class="vnum">31</div><div class="vbar total" style="height:177px"></div></div>
+        <div><div class="vnum">10</div><div class="vbar bd" style="height:57px"></div></div>
+      </div><div class="ylab">2020</div><div class="share">32% breakdown</div></div>
+      <div class="col"><div class="pair">
+        <div><div class="vnum">20</div><div class="vbar total" style="height:114px"></div></div>
+        <div><div class="vnum">11</div><div class="vbar bd" style="height:63px"></div></div>
+      </div><div class="ylab">2021</div><div class="share">55% breakdown</div></div>
+    </div>
+    <div class="legend">
+      <span><span class="sw total"></span> All jobs (104 total)</span>
+      <span><span class="sw bd"></span> Breakdowns (37 total)</span>
+      <span>Fleet average: ≈9.3 breakdowns a year across 7 instruments</span>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:12px">
+    <div class="card">
+      <h3>Breakdowns by instrument, 2018–2021</h3>
+      <div class="hbars">
+        <div class="hbar"><span class="name mono">2236646<small>19 jobs in period</small></span><span class="track"><span class="fill alert" style="display:block;width:100%"></span></span><span class="val">10</span></div>
+        <div class="hbar"><span class="name mono">278977<small>18 jobs in period</small></span><span class="track"><span class="fill alert" style="display:block;width:90%"></span></span><span class="val">9</span></div>
+        <div class="hbar"><span class="name mono">225713<small>15 jobs in period</small></span><span class="track"><span class="fill" style="display:block;width:60%"></span></span><span class="val">6</span></div>
+        <div class="hbar"><span class="name mono">2694216<small>13 jobs in period</small></span><span class="track"><span class="fill" style="display:block;width:50%"></span></span><span class="val">5</span></div>
+        <div class="hbar"><span class="name mono">337133<small>11 jobs in period</small></span><span class="track"><span class="fill" style="display:block;width:30%"></span></span><span class="val">3</span></div>
+        <div class="hbar"><span class="name mono">1003576<small>14 jobs in period</small></span><span class="track"><span class="fill" style="display:block;width:30%"></span></span><span class="val">3</span></div>
+        <div class="hbar"><span class="name mono">1021871<small>13 jobs in period</small></span><span class="track"><span class="fill" style="display:block;width:10%"></span></span><span class="val">1</span></div>
+      </div>
+      <p class="small" style="margin-top:12px">Two instruments — <span class="mono">2236646</span> and <span class="mono">278977</span> — account for 19 of 37 breakdowns (51%). S/N <span class="mono">1021871</span> is the outlier at the other end: the most-visited instrument across 2014–2021 (71 records) but only one breakdown in 2018–2021.</p>
+    </div>
+    <div class="card">
+      <h3>How long breakdowns took</h3>
+      <p>The 2018–2021 file’s “Downtime” column is the calendar span from Date Started to Date Completed, so read it as job duration, not pure instrument-down time.</p>
+      <ul class="tight">
+        <li><strong>118 days</strong> total across 37 breakdown jobs; <strong>median 2 days</strong>, average 3.2 days.</li>
+        <li><strong>18 of 37 (49%)</strong> were opened and closed the same day; 9 ran to 5 days or more.</li>
+        <li>Longest: <strong>19 days</strong> — contaminated ion source on S/N <span class="mono">2236646</span>, 27 Sep – 15 Oct 2021, fixed with an exchange source.</li>
+        <li>Two 9-day breakdowns on S/N <span class="mono">225713</span> in May 2019 were one visit that fitted both a PSU and a Source Supply PCB.</li>
+      </ul>
+      <div class="note" style="margin-top:14px"><strong>Watch the outliers elsewhere:</strong> the longest spans in the file are not breakdowns — a 187-day Application Support ticket on S/N 1003576 (Feb–Aug 2020) and a 101-day PM on S/N 278977 “postponed due to faulty MFC”. Treat any average built on this column with care.</div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="types">
+  <div class="sec-head">
+    <h2 id="types">Types of breakdown</h2>
+    <p>Each of the 37 breakdown rows from 2018–2021, grouped by the fault described in its remarks and the part fitted. Communication and PC problems are a third of all breakdowns and need no spare part at all; the next three groups — flow control, electronics and leaks — are where spares cover actually matters.</p>
+  </div>
+  <div class="card">
+    <h3>Breakdown causes, 2018–2021 (n = 37)</h3>
+    <div class="hbars">
+      <div class="hbar"><span class="name">Comms &amp; PC / software<small>“Bad communication between APIX &amp; Gasworks” ×11, plus 1 crashed PC</small></span><span class="track"><span class="fill alert" style="display:block;width:100%"></span></span><span class="val">12</span></div>
+      <div class="hbar"><span class="name">Mass flow controllers &amp; gas control<small>MFC1, MFC2, MFC3, MFC calibration, gas process PCB</small></span><span class="track"><span class="fill" style="display:block;width:42%"></span></span><span class="val">5</span></div>
+      <div class="hbar"><span class="name">Power &amp; control PCBs<small>PSU, Source Supply PCB, RF generator, mother board</small></span><span class="track"><span class="fill" style="display:block;width:42%"></span></span><span class="val">5</span></div>
+      <div class="hbar"><span class="name">Leaks, pneumatics &amp; pressure<small>Flange clamp leak, leaking pneumatic, leak check, high analyser pressure</small></span><span class="track"><span class="fill" style="display:block;width:33%"></span></span><span class="val">4</span></div>
+      <div class="hbar"><span class="name">Ion source<small>Charging, contamination, incorrect source temperature</small></span><span class="track"><span class="fill" style="display:block;width:25%"></span></span><span class="val">3</span></div>
+      <div class="hbar"><span class="name">Readings &amp; measurement<small>High background noise, high N₂–CO reading, mass alignment shift</small></span><span class="track"><span class="fill" style="display:block;width:25%"></span></span><span class="val">3</span></div>
+      <div class="hbar"><span class="name">Vacuum pumps<small>Turbo pump TMU071 — failed, then motor current fluctuating</small></span><span class="track"><span class="fill" style="display:block;width:17%"></span></span><span class="val">2</span></div>
+      <div class="hbar"><span class="name">Other / not recorded<small>Cartridge heater with no remark; 2 rows with no fault detail at all</small></span><span class="track"><span class="fill dim" style="display:block;width:25%"></span></span><span class="val">3</span></div>
+    </div>
+    <p class="small" style="margin-top:12px">Rows are job/part lines as recorded. A few visits produced two lines — two parts fitted on one visit (e.g. S/N 225713, 22 May 2019 and S/N 278977, 2 Nov 2021) — so distinct breakdown visits are a little under 37.</p>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3>The earlier period used different labels</h3>
+    <p class="small" style="margin-bottom:12px">The 2014–2017 file has no “Breakdown” job type. Its 203 job rows split as below — Diagnosis / Troubleshooting plus Parts Replacement (122 rows, 60%) is the closest equivalent of corrective breakdown work, which is why the two periods are reported separately rather than merged into one trend.</p>
+    <div class="hbars">
+      <div class="hbar"><span class="name">Diagnosis / Troubleshooting</span><span class="track"><span class="fill" style="display:block;width:100%"></span></span><span class="val">96</span></div>
+      <div class="hbar"><span class="name">Preventive Maintenance</span><span class="track"><span class="fill" style="display:block;width:51%"></span></span><span class="val">49</span></div>
+      <div class="hbar"><span class="name">Parts Replacement</span><span class="track"><span class="fill" style="display:block;width:27%"></span></span><span class="val">26</span></div>
+      <div class="hbar"><span class="name">Application Support</span><span class="track"><span class="fill" style="display:block;width:20%"></span></span><span class="val">19</span></div>
+      <div class="hbar"><span class="name">Servicing</span><span class="track"><span class="fill dim" style="display:block;width:8%"></span></span><span class="val">8</span></div>
+      <div class="hbar"><span class="name">Installation / Commissioning</span><span class="track"><span class="fill dim" style="display:block;width:5%"></span></span><span class="val">5</span></div>
+    </div>
+    <p class="small" style="margin-top:12px">2014–2017 coverage is uneven: 96 dated records fall in 2015 and 70 in 2016, but only 4 in 2014 and 30 in 2017, so year-on-year comparisons for that period would mislead. Jobs then were also shorter — average span 2.0 days.</p>
+  </div>
+
+  <div style="margin-top:20px">
+    <h3>Breakdown log, 2018–2021</h3>
+    <div class="controls" role="group" aria-label="Filter breakdown log by year">
+      <button class="fbtn" data-year="all" aria-pressed="true">All years</button>
+      <button class="fbtn" data-year="2018" aria-pressed="false">2018</button>
+      <button class="fbtn" data-year="2019" aria-pressed="false">2019</button>
+      <button class="fbtn" data-year="2020" aria-pressed="false">2020</button>
+      <button class="fbtn" data-year="2021" aria-pressed="false">2021</button>
+      <span class="count-note" id="bdCount"></span>
+    </div>
+    <div class="tblwrap">
+      <table>
+        <caption class="small" style="color:var(--muted);font-weight:400;padding-top:2px">Every row recorded as Job Type = Breakdown in Service 2018-2021.xlsx. “Days” is the file’s Downtime value (start-to-complete span).</caption>
+        <thead><tr><th>Date started</th><th>Serial No.</th><th>Fault group</th><th>Part fitted</th><th class="num">Days</th><th>Remark in file</th></tr></thead>
+        <tbody id="bdBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="parts">
+  <div class="sec-head">
+    <h2 id="parts">Parts that actually get replaced</h2>
+    <p>Part usage counted across both service files (307 records). One consumable dominates volume; one PCB dominates failures.</p>
+  </div>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th>Part</th><th class="num">2014–2017</th><th class="num">2018–2021</th><th class="num">Total</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr><td>Rotary pump oil <span class="pill flat">consumable</span></td><td class="num">—</td><td class="num">21</td><td class="num"><strong>21</strong></td><td>Routine PM consumable, not a failure part. 17 bottles currently on hand.</td></tr>
+        <tr><td>NG APIMS Source Supply PCB Assembly</td><td class="num">9</td><td class="num">3</td><td class="num"><strong>12</strong></td><td>Most-replaced failure part across the whole history.</td></tr>
+        <tr><td>Rotary Pump RV12 (STD)</td><td class="num">7</td><td class="num">2</td><td class="num"><strong>9</strong></td><td>Longest lead time on the recommended list: 120 days.</td></tr>
+        <tr><td>Turbo Pump TMU071</td><td class="num">3</td><td class="num">2</td><td class="num"><strong>5</strong></td><td>Marked <em>obsolete</em> on the recommended list — HiPace 80 is its successor.</td></tr>
+        <tr><td>Cabinet filter <span class="pill flat">consumable</span></td><td class="num">4</td><td class="num">0</td><td class="num"><strong>4</strong></td><td>Routine replacement; 6 on hand.</td></tr>
+        <tr><td>PSU MP4-1Q-1Q-00</td><td class="num">2</td><td class="num">2</td><td class="num"><strong>4</strong></td><td>Only 1 unit in current inventory.</td></tr>
+        <tr><td>Penning Gauge IKR261</td><td class="num">3</td><td class="num">0</td><td class="num"><strong>3</strong></td><td>Not in the current inventory list at all.</td></tr>
+        <tr><td>NG APIMS Detector Amplifier PCB</td><td class="num">3</td><td class="num">0</td><td class="num"><strong>3</strong></td><td>1 unit on hand.</td></tr>
+        <tr><td>Mass Flow Controllers (MFC1 / 2 / 3)</td><td class="num">2</td><td class="num">3</td><td class="num"><strong>5</strong></td><td>Plus MFC-related PCB and calibration events — see fault groups above. None stocked.</td></tr>
+        <tr><td>APIX dQ Source (new / exchange)</td><td class="num">2</td><td class="num">2</td><td class="num"><strong>4</strong></td><td>None stocked; exchange lead time 5 days, new 60 days.</td></tr>
+        <tr><td>SMART IQ+ RF Generator PCB</td><td class="num">0</td><td class="num">2</td><td class="num"><strong>2</strong></td><td>1 tested RF generator PCA on hand under a different part number.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small" style="margin-top:10px">Where a part was fitted, it usually came from the customer’s own stock: of the recorded part sources across both files, Customer Inventory accounts for 55, Thermo Inventory 13, Warranty 3 — the rest needed no part (“NA”). In 2018–2021, 31 of 34 part-fitted jobs drew on Customer Inventory.</p>
+</section>
+
+<section aria-labelledby="inv">
+  <div class="sec-head">
+    <h2 id="inv">Spare parts inventory</h2>
+    <p>Current position from Spares Inventory.xlsx (Master Sheet): 21 lines, 98 units, everything at Main Fab — 15 spare lines holding 21 units and 6 consumable lines holding 77 units. Search or filter the live table below.</p>
+  </div>
+  <div class="kpis" style="margin-top:0;margin-bottom:16px">
+    <div class="kpi"><div class="num">98</div><div class="lab">Units on hand across all lines</div></div>
+    <div class="kpi warn"><div class="num">10</div><div class="lab">Lines at exactly 1 unit — all of them critical spares (PCBs, pumps, analyser)</div></div>
+    <div class="kpi warn"><div class="num">0</div><div class="lab">Lines with a Min Stock set — so the workbook’s REORDER flag can never trigger</div></div>
+    <div class="kpi"><div class="num">1</div><div class="lab">Stock transaction ever logged (OUT: 2 × flange clamps, 5 → 3)</div></div>
+  </div>
+  <div class="controls">
+    <input type="search" id="invSearch" placeholder="Search part number or description…" aria-label="Search inventory" />
+    <button class="fbtn" data-cat="all" aria-pressed="true">All</button>
+    <button class="fbtn" data-cat="Spare" aria-pressed="false">Spares</button>
+    <button class="fbtn" data-cat="Consumable" aria-pressed="false">Consumables</button>
+    <span class="count-note" id="invCount"></span>
+  </div>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th>Part No.</th><th>Description</th><th>Category</th><th class="num">Stock</th><th>Unit</th><th>Flag</th></tr></thead>
+      <tbody id="invBody"></tbody>
+    </table>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <div class="note"><strong>Needs repair:</strong> the APIX dQ Analyser Assembly (<span class="mono">208-904-101</span>) is the fleet’s only spare analyser and its inventory note reads “Need to be repaired (17 Sep)”. Until it is repaired, there is effectively no analyser cover.</div>
+    <div class="plain-note"><strong>Value unknown:</strong> Unit Cost is blank on every Master Sheet line, so the workbook dashboard reports inventory value as US$0. That is a missing-data artefact, not a real valuation — the recommended-spares pricing (next section) is the only cost basis in the files.</div>
+  </div>
+</section>
+
+<section aria-labelledby="gaps">
+  <div class="sec-head">
+    <h2 id="gaps">Cover check — failures vs. what is on the shelf</h2>
+    <p>Each failure-prone part from the service history, set against current stock and the recommended holding already worked out in the service file’s “recommendation” sheet.</p>
+  </div>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th>Part / group</th><th>Evidence from service history</th><th class="num">On hand</th><th class="num">Recommended</th><th>Lead time</th><th>Position</th></tr></thead>
+      <tbody>
+        <tr><td>Mass Flow Controllers MFC1 / MFC2 / MFC3</td><td>3 replaced 2018–2021, plus gas-process PCB and calibration events (5 MFC-group breakdowns)</td><td class="num">0</td><td class="num">1 each</td><td>≈90 days</td><td><span class="pill bad">Not stocked</span></td></tr>
+        <tr><td>APIX dQ Source (New / Exchange)</td><td>2 ion-source breakdowns 2018–2021; 4 source replacements across full history</td><td class="num">0</td><td class="num">1 each</td><td>60 days / 5 days</td><td><span class="pill bad">Not stocked</span></td></tr>
+        <tr><td>VGiNET Processor PCB <span class="mono" style="font-size:12.5px">204-215-049</span></td><td>Fitted once in 2018–2021</td><td class="num">0</td><td class="num">1</td><td>TBC</td><td><span class="pill bad">Not stocked</span></td></tr>
+        <tr><td>Penning Gauge IKR261</td><td>Replaced 3× in 2014–2017</td><td class="num">0</td><td class="num">—</td><td>—</td><td><span class="pill bad">Not stocked</span></td></tr>
+        <tr><td>Source Supply PCB</td><td>Most-replaced failure part: 12× across 2014–2021</td><td class="num">2</td><td class="num">3 + 2</td><td>75 / 52 days</td><td><span class="pill warn">Below recommended</span></td></tr>
+        <tr><td>Rotary pump oil</td><td>21 bottles used in 2018–2021 PMs alone</td><td class="num">17</td><td class="num">21</td><td>42 days</td><td><span class="pill warn">Below recommended</span></td></tr>
+        <tr><td>PSU MP4-1Q-1Q-00</td><td>Fitted 4× across full history</td><td class="num">1</td><td class="num">2</td><td>52 days</td><td><span class="pill warn">Single unit</span></td></tr>
+        <tr><td>Rotary Pump RV12</td><td>Fitted 9× across full history</td><td class="num">2</td><td class="num">2</td><td>120 days</td><td><span class="pill ok">At recommended — longest lead</span></td></tr>
+        <tr><td>HiPace 80 Turbo Pump</td><td>Successor to the obsolete TMU071, which still caused 2 breakdowns</td><td class="num">2</td><td class="num">1</td><td>40 days</td><td><span class="pill ok">Covered</span></td></tr>
+        <tr><td>Gas Process Control PCB</td><td>Fitted for fluctuating MFC1, May 2021</td><td class="num">1</td><td class="num">1</td><td>84 days</td><td><span class="pill warn">At recommended — single unit, long lead</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small" style="margin-top:10px">One inconsistency to fix in the source file: the recommendation sheet lists part <span class="mono">202-305-096</span> as “NG APIMS Source Supply PCB Assembly”, but everywhere else in both files that number is the PSU MP4-1Q-1Q-00. The PSU row above follows the service records.</p>
+</section>
+
+<section aria-labelledby="rec">
+  <div class="sec-head">
+    <h2 id="rec">Recommended spares package</h2>
+    <p>The holding already proposed in Service 2018-2021.xlsx (“recommendation” sheet): 17 active lines, 42 units. Prices are as recorded there — list price and Thermo SG cost, in USD.</p>
+  </div>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th>Part No.</th><th>Description</th><th class="num">Qty</th><th class="num">List (USD)</th><th class="num">Thermo SG cost (USD)</th><th>Lead time</th></tr></thead>
+      <tbody>
+        <tr><td class="pn">208-400-206</td><td>APIX dQ Source (New)</td><td class="num">1</td><td class="num">13,736</td><td class="num">8,928.40</td><td>60 days</td></tr>
+        <tr><td class="pn">208-010-030</td><td>APIX dQ Source (Exchange)</td><td class="num">1</td><td class="num">12,316</td><td class="num">8,005.40</td><td>5 days</td></tr>
+        <tr><td class="pn">208-550-455</td><td>Turbo Pump HiPace 80</td><td class="num">1</td><td class="num">9,947</td><td class="num">6,465.55</td><td>40 days</td></tr>
+        <tr><td class="pn">NA</td><td>Mass Flow Controller MFC1 (Source MFC)</td><td class="num">1</td><td class="num">—</td><td class="num">5,636.36</td><td>≈90 days</td></tr>
+        <tr><td class="pn">NA</td><td>Mass Flow Controller MFC3</td><td class="num">1</td><td class="num">—</td><td class="num">5,435.19</td><td>≈90 days</td></tr>
+        <tr><td class="pn">NA</td><td>Mass Flow Controller MFC2</td><td class="num">1</td><td class="num">—</td><td class="num">4,909.09</td><td>≈90 days</td></tr>
+        <tr><td class="pn">201-130-074</td><td>Rotary Pump RV12 (STD) (110/240V)</td><td class="num">2</td><td class="num">3,239</td><td class="num">2,105.35</td><td>120 days</td></tr>
+        <tr><td class="pn">204-215-148SPARE</td><td>NG APIMS Source Supply PCB Assembly</td><td class="num">3</td><td class="num">2,915</td><td class="num">1,894.75</td><td>75 days</td></tr>
+        <tr><td class="pn">204-215-014</td><td>SMART IQ+ RF Generator PCB Assembly</td><td class="num">2</td><td class="num">2,612</td><td class="num">1,697.80</td><td>TBC</td></tr>
+        <tr><td class="pn">202-305-096</td><td>Listed as Source Supply PCB in this sheet — PSU MP4 elsewhere (see note above)</td><td class="num">2</td><td class="num">1,781</td><td class="num">1,157.65</td><td>52 days</td></tr>
+        <tr><td class="pn">204-215-049</td><td>VGiNET Processor PCB Assembly</td><td class="num">1</td><td class="num">1,401</td><td class="num">910.65</td><td>TBC</td></tr>
+        <tr><td class="pn">204-215-050</td><td>NG APIMS Gas Process Control PCB Assy</td><td class="num">1</td><td class="num">1,202</td><td class="num">781.30</td><td>84 days</td></tr>
+        <tr><td class="pn">204-215-052</td><td>NG APIMS Heater Driver PCB Assembly</td><td class="num">1</td><td class="num">360</td><td class="num">234.00</td><td>63 days</td></tr>
+        <tr><td class="pn">204-225-110</td><td>Cartridge Heater 110V c/w copper sleeve</td><td class="num">1</td><td class="num">230</td><td class="num">149.50</td><td>10 days</td></tr>
+        <tr><td class="pn">201-111-710</td><td>1/8″ Flange Clamp + Ring + Screws (Flowmeca)</td><td class="num">1</td><td class="num">210</td><td class="num">136.50</td><td>63 days</td></tr>
+        <tr><td class="pn">201-125-990</td><td>Rotary pump oil <span class="pill flat">consumable</span></td><td class="num">21</td><td class="num">97</td><td class="num">63.05</td><td>42 days</td></tr>
+        <tr><td class="pn">204-215-054SPARE</td><td>NG APIMS Mother Board PCB Assembly</td><td class="num">1</td><td class="num">—</td><td class="num">—</td><td>65 days</td></tr>
+        <tr><td class="pn">201-130-370</td><td>Turbo Pump TMU071</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td><span class="pill bad">Obsolete — do not reorder</span></td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="2"><strong>Total at recommended quantities (priced lines)</strong></td><td class="num"><strong>42</strong></td><td class="num"><strong>65,448</strong></td><td class="num"><strong>58,522</strong></td><td></td></tr></tfoot>
+    </table>
+  </div>
+  <p class="small" style="margin-top:10px">Unit prices shown; totals multiply price × recommended quantity and cover only the lines priced in the sheet (MFCs carry a Thermo SG cost but no list price; the mother board line is unpriced). Comparing this list with the shelf: the big-ticket gaps are the ion sources and MFCs — about US$32,900 of the Thermo SG cost total — none of which are in the current inventory.</p>
+</section>
+
+<footer>
+  <h3 style="margin-bottom:8px">How this was compiled — and its limits</h3>
+  <ul class="tight">
+    <li><strong>Scope:</strong> 307 job records — 203 with a job type in Service 2014 - 2017.xlsx (7 serial-number sheets; 23 further rows in that file are navigation/blank spacer rows and extra part lines, excluded) and all 104 records in Service 2018-2021.xlsx. Plus 21 inventory lines and 1 transaction from Spares Inventory.xlsx.</li>
+    <li><strong>Two eras, two vocabularies:</strong> “Breakdown” exists only as a job type in 2018–2021. The 2014–2017 file uses Diagnosis / Troubleshooting and Parts Replacement instead, so breakdown frequency is reported for 2018–2021 only.</li>
+    <li><strong>“Downtime”</strong> in the 2018–2021 file equals completed-minus-started in days. It includes postponed and long-running tickets, so it is presented here as job span, not measured instrument downtime.</li>
+    <li><strong>2018–2021 context:</strong> all 104 tickets are Closed; 102 under Contract, 2 Billable; case origin was email for 95, WhatsApp for 7, phone for 2.</li>
+    <li><strong>Inventory caveats:</strong> Min Stock, Reorder Qty, Lead Time and Unit Cost are blank for every Master Sheet line, and Transactions holds a single movement — so current stock equals opening stock everywhere except the flange clamps, and no reorder or valuation signal can be derived until those fields are maintained.</li>
+    <li><strong>Snapshot:</strong> figures reflect the files as read from Google Drive on 2 Dec 2026. This page does not update itself — rebuild it from the workbooks to refresh.</li>
+  </ul>
+</footer>
+
+</div>
+
+<script>
+var BREAKDOWNS = [
+ ["2018-04-17","2694216","Other / not recorded","—",1,"No remark recorded"],
+ ["2018-07-25","2236646","Comms & PC","—",1,"Bad communication between APIX & Gasworks"],
+ ["2018-08-20","2236646","Ion source","APIX dQ Source (New)",5,"Replaced ion source due to charging"],
+ ["2018-09-03","2236646","Leaks & pressure","1/8\u2033 Flange Clamp + Ring + Screws",4,"Replaced clamp to eliminate leak"],
+ ["2018-12-14","337133","Comms & PC","—",1,"Bad communication between APIX & Gasworks"],
+ ["2018-12-20","1003576","Vacuum pumps","Turbo Pump TMU071",7,"Turbo Pump failed"],
+ ["2019-01-07","2236646","Other / not recorded","—",2,"No remark recorded"],
+ ["2019-04-08","225713","Comms & PC","—",1,"Bad communication between APIX & Gasworks"],
+ ["2019-05-15","278977","MFC & gas control","—",1,"MFC calibration"],
+ ["2019-05-22","225713","Power & PCBs","PSU MP4-1Q-1Q-00",9,"Troubleshoot on analyser — recommended to replace PSU"],
+ ["2019-05-22","225713","Power & PCBs","NG APIMS Source Supply PCB",9,"ALSG to return 1 pc back to Thermo"],
+ ["2019-08-26","278977","MFC & gas control","Mass Flow Controller MFC1",5,"Received new MFC1 and replaced"],
+ ["2019-08-26","278977","Power & PCBs","SMART IQ+ RF Generator PCB",5,"Replaced RF board due to high RF temp alarm"],
+ ["2019-09-27","2694216","Comms & PC","—",1,"Bad communication between APIX & Gasworks"],
+ ["2019-11-30","2236646","Readings & measurement","—",1,"High background noise"],
+ ["2019-11-30","2694216","Readings & measurement","—",4,"High N2–CO reading"],
+ ["2020-03-02","337133","Comms & PC","—",1,"Old PC crashed — customer replaced PC and updated Gasworks"],
+ ["2020-07-09","225713","Comms & PC","—",1,"Bad communication between APIX & Gasworks"],
+ ["2020-07-09","1021871","Comms & PC","—",1,"Bad communication between APIX & Gasworks"],
+ ["2020-07-20","278977","Comms & PC","—",1,"Bad communication between APIX & Gasworks"],
+ ["2020-07-20","2694216","Leaks & pressure","—",1,"Leaking pneumatic"],
+ ["2020-08-05","2694216","Comms & PC","—",1,"Bad communication between APIX & Gasworks"],
+ ["2020-08-14","225713","Readings & measurement","—",1,"Mass alignment shift"],
+ ["2020-09-08","1003576","Comms & PC","—",1,"Bad communication between APIX & Gasworks"],
+ ["2020-09-18","2236646","Comms & PC","—",1,"Bad communication between APIX & Gasworks"],
+ ["2020-10-05","337133","Comms & PC","—",1,"Bad communication between APIX & Gasworks"],
+ ["2021-01-07","2236646","Other / not recorded","Cartridge Heater 110V",2,"No remark recorded"],
+ ["2021-03-26","2236646","Leaks & pressure","—",1,"High analyzer pressure"],
+ ["2021-04-06","2236646","Leaks & pressure","—",3,"Leak check on APIX 5"],
+ ["2021-05-24","278977","MFC & gas control","NG APIMS Gas Process Control PCB",5,"Fluctuating MFC1"],
+ ["2021-05-24","278977","MFC & gas control","Mass Flow Controller MFC3",5,"PO received"],
+ ["2021-09-06","225713","Vacuum pumps","Turbo Pump TMU071",3,"Turbo 1 motor current fluctuating"],
+ ["2021-09-27","2236646","Ion source","APIX dQ Source (Exchange)",19,"Contaminated ion source"],
+ ["2021-10-25","278977","MFC & gas control","Mass Flow Controller MFC2",3,"Faulty MFC2"],
+ ["2021-11-02","1003576","Ion source","NG APIMS Source Supply PCB",2,"Incorrect source temperature"],
+ ["2021-11-02","278977","Power & PCBs","NG APIMS Mother Board PCB",4,"Power failure alarm"],
+ ["2021-11-02","278977","Power & PCBs","NG APIMS Source Supply PCB",4,"Power failure alarm"]
+];
+var INVENTORY = [
+ ["201-130-074","Rotary Pump RV12 (STD) (110/240V)","Spare",2,"ea",""],
+ ["208-550-455","Hi-PACE 80 Turbo Pump","Spare",2,"ea",""],
+ ["204-215-148SPARE","NG APIMS Source Supply NC PCA","Spare",2,"ea",""],
+ ["204-225-110","Cartridge heater, 110V c/w copper sleeve","Spare",2,"ea",""],
+ ["201-111-710","1/8\u2033 Flange Clamp + Ring + Screws (Flowmeca)","Spare",3,"ea","Only logged transaction: −2 issued"],
+ ["204-215-055","NG APIMS Detector Amplifier PCB Assembly","Spare",1,"ea","single"],
+ ["208-550-410","APIX Mother Board Assembly (Complete)","Spare",1,"ea","single"],
+ ["204-215-074SPARE","APIMS — RF Generator PCA (Tested)","Spare",1,"ea","single"],
+ ["204-215-054SPARE","NG APIMS Mother Board PCB (Tested)","Spare",1,"ea","single"],
+ ["204-766-290SPARE","APIX SAMA5 CPU Assembly","Spare",1,"ea","single"],
+ ["204-215-154SPARE","NG APIMS Mother Board PCB Assembly","Spare",1,"ea","single"],
+ ["204-215-052spare","NG APIMS Heater Driver PCB (Tested)","Spare",1,"ea","single"],
+ ["204-215-050","NG APIMS Gas Process Control PCB Assy AL","Spare",1,"ea","single"],
+ ["202-305-096","PSU MP4-1Q-1Q-00","Spare",1,"ea","single"],
+ ["208-904-101","APIX dQ Analyser Assembly","Spare",1,"ea","repair"],
+ ["201-125-339","Fluid Reservoir for HiPace 80","Consumable",19,"ea",""],
+ ["201-125-990","Rotary pump oil","Consumable",17,"bottle",""],
+ ["201-120-105","CU 38 Gaskets","Consumable",18,"ea",""],
+ ["201-120-110","CU 64 Gaskets","Consumable",14,"ea",""],
+ ["203-218-058","Cabinet filter","Consumable",6,"ea",""],
+ ["201-125-493","Molecular Sieve","Consumable",3,"bottle",""]
+];
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function labelTables(){
+  document.querySelectorAll("table").forEach(function(t){
+    var heads = Array.prototype.map.call(t.querySelectorAll("thead th"), function(th){ return th.textContent.trim(); });
+    if(!heads.length) return;
+    t.querySelectorAll("tbody tr, tfoot tr").forEach(function(tr){
+      Array.prototype.forEach.call(tr.children, function(td, i){
+        if(heads[i]) td.setAttribute("data-label", heads[i]);
+      });
+    });
+  });
+}
+function renderBreakdowns(year){
+  var rows = BREAKDOWNS.filter(function(r){ return year==="all" || r[0].indexOf(year)===0; });
+  var html = rows.map(function(r){
+    return "<tr><td class='mono' style='white-space:nowrap'>"+r[0]+"</td><td class='mono'>"+r[1]+"</td><td>"+esc(r[2])+"</td><td>"+esc(r[3])+"</td><td class='num'>"+r[4]+"</td><td>"+esc(r[5])+"</td></tr>";
+  }).join("");
+  document.getElementById("bdBody").innerHTML = html;
+  document.getElementById("bdCount").textContent = "Showing "+rows.length+" of 37 breakdown rows";
+  labelTables();
+}
+function renderInventory(){
+  var q = document.getElementById("invSearch").value.trim().toLowerCase();
+  var cat = document.querySelector('[data-cat][aria-pressed="true"]').getAttribute("data-cat");
+  var rows = INVENTORY.filter(function(r){
+    var okCat = (cat==="all" || r[2]===cat);
+    var okQ = (!q || (r[0]+" "+r[1]).toLowerCase().indexOf(q)>-1);
+    return okCat && okQ;
+  });
+  var html = rows.map(function(r){
+    var flag = "";
+    if(r[5]==="single") flag = "<span class='pill warn'>Single unit</span>";
+    else if(r[5]==="repair") flag = "<span class='pill bad'>Needs repair — per file note</span>";
+    else if(r[5]) flag = "<span class='pill flat'>"+esc(r[5])+"</span>";
+    return "<tr><td class='pn'>"+esc(r[0])+"</td><td>"+esc(r[1])+"</td><td>"+r[2]+"</td><td class='num'><strong>"+r[3]+"</strong></td><td>"+r[4]+"</td><td>"+flag+"</td></tr>";
+  }).join("");
+  document.getElementById("invBody").innerHTML = html || "<tr><td colspan='6'>No lines match that search.</td></tr>";
+  var units = rows.reduce(function(a,r){return a+r[3];},0);
+  document.getElementById("invCount").textContent = "Showing "+rows.length+" lines · "+units+" units";
+  labelTables();
+}
+document.querySelectorAll("[data-year]").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    document.querySelectorAll("[data-year]").forEach(function(b){ b.setAttribute("aria-pressed","false"); });
+    btn.setAttribute("aria-pressed","true");
+    renderBreakdowns(btn.getAttribute("data-year"));
+  });
+});
+document.querySelectorAll("[data-cat]").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    document.querySelectorAll("[data-cat]").forEach(function(b){ b.setAttribute("aria-pressed","false"); });
+    btn.setAttribute("aria-pressed","true");
+    renderInventory();
+  });
+});
+document.getElementById("invSearch").addEventListener("input", renderInventory);
+renderBreakdowns("all");
+renderInventory();
+labelTables();
+</script>
+</body>
+</html>
